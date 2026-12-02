@@ -16,6 +16,8 @@
 
 설정 화면에서 태명과 출산일을 바꾸고, JSON 파일로 백업을 내보내거나 불러옵니다.
 
+화면 색은 기기의 화면 모드 설정을 따릅니다. 기기가 다크 모드이면 다크 테마로, 라이트 모드이면 라이트 테마로 보이고, 앱을 켜 둔 채로 설정을 바꿔도 바로 바뀝니다.
+
 모든 내용은 기기의 localStorage에만 저장됩니다. 서버로 보내는 것은 없습니다.
 
 ## 내용에 대해
@@ -63,4 +65,5 @@ React 19, Vite 8, TypeScript, Tailwind CSS 4, lucide-react, vite-plugin-pwa를 �
 - `src/data/residence.ts` 분당과 서울 비교표, 체크포인트, 공공 상담 번호
 - `src/lib/store.ts` localStorage 저장과 상태 변경
 - `src/lib/date.ts` D-Day, 월령, 기한 날짜 계산
+- `src/index.css` 색 토큰과 다크 테마 값(`@media (prefers-color-scheme: dark)`), `tests/theme.test.ts`가 빠진 값과 글자 대비를 검사
 - `src/components/` 화면 부품

@@ -7,6 +7,8 @@ import {
 
 const SAGE = '#7C9A85'
 const IVORY = '#FAF9F6'
+// 다크 테마 바탕. src/index.css 의 다크 --color-ivory 와 같은 값
+const NIGHT = '#151816'
 
 // 세로 화면 iPhone 만. 크기가 같은 기기는 생성기가 한 장으로 묶는다
 const DEVICES: AppleDeviceName[] = [
@@ -52,6 +54,7 @@ export default defineConfig({
       {
         padding: 0.72,
         resizeOptions: { background: IVORY, fit: 'contain' },
+        darkResizeOptions: { background: NIGHT, fit: 'contain' },
         linkMediaOptions: { log: false, addMediaScreen: true, xhtml: false },
         png: { compressionLevel: 9, quality: 70 },
       },

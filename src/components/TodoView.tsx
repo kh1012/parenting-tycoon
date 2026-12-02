@@ -108,7 +108,7 @@ export function TodoView({ state, today, age, onEditContact, onOpenResidence, on
             const body = (
               <>
                 <span
-                  className={`grid h-10 w-10 place-items-center rounded-full ${tel ? 'bg-sage-deep text-white' : 'bg-sand text-ink-3'}`}
+                  className={`grid h-10 w-10 place-items-center rounded-full ${tel ? 'bg-sage-fill text-on-fill' : 'bg-sand text-ink-3'}`}
                 >
                   {tel ? <Phone size={18} /> : <Icon size={18} />}
                 </span>
@@ -204,7 +204,7 @@ export function TodoView({ state, today, age, onEditContact, onOpenResidence, on
 
       <button
         type="button"
-        className="fab grid h-14 w-14 place-items-center rounded-full bg-sage-deep text-white"
+        className="fab grid h-14 w-14 place-items-center rounded-full bg-sage-fill text-on-fill"
         aria-label="할 일 추가"
         onClick={() => setEditor({ mode: 'add' })}
       >
@@ -233,7 +233,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
       aria-pressed={active}
       onClick={onClick}
       className={`h-9 flex-none rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors ${
-        active ? 'border-ink bg-ink text-white' : 'border-line bg-paper text-ink-2'
+        active ? 'border-ink bg-ink text-ivory' : 'border-line bg-paper text-ink-2'
       }`}
     >
       {children}

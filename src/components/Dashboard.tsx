@@ -88,7 +88,7 @@ export function Dashboard({
       </div>
 
       <div className="mt-3.5 grid grid-cols-2 gap-2">
-        <button type="button" onClick={onJumpToCurrent} className="rounded-2xl bg-white/75 px-3.5 py-3 text-left">
+        <button type="button" onClick={onJumpToCurrent} className="hero-tile rounded-2xl px-3.5 py-3 text-left">
           <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-2">
             <ListChecks size={14} />
             {inRange ? '이번 달 남은 할 일' : '출산 달 남은 할 일'}
@@ -102,7 +102,7 @@ export function Dashboard({
           type="button"
           disabled={!next}
           onClick={() => next && onJumpToTodo(next.todo.id, next.todo.month)}
-          className="min-w-0 rounded-2xl bg-white/75 px-3.5 py-3 text-left"
+          className="min-w-0 hero-tile rounded-2xl px-3.5 py-3 text-left"
         >
           <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-2">
             <CalendarClock size={14} />

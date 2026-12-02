@@ -3,6 +3,8 @@
 @theme {
   --color-ivory: #faf9f6;
   --color-paper: #ffffff;
+  /* sand 바탕 위에 올린 칸(고른 선택 칸). 다크에서는 sand 보다 밝다 */
+  --color-raised: #ffffff;
   --color-sand: #f3f0ea;
   --color-line: #e9e5dc;
   --color-ink: #2e3832;
@@ -11,6 +13,10 @@
   --color-sage: #7c9a85;
   --color-sage-deep: #557260;
   --color-sage-soft: #e6eee7;
+  /* 채운 단추 · 고른 탭 · 체크의 바탕과 그 위 글자. 다크에서는 밝은 세이지 + 어두운 글자로 바뀐다 */
+  --color-sage-fill: #557260;
+  --color-on-fill: #ffffff;
+  --color-rim: #c9cfc9;
   --color-sky: #7ba3c7;
   --color-sky-deep: #3f6688;
   --color-sky-soft: #e5eef6;
@@ -23,9 +29,83 @@
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   --tabbar-h: 58px;
   --shell-w: 520px;
+
+  --hero-from: #e3ede5;
+  --hero-to: #e5eef6;
+  --hero-tile: rgb(255 255 255 / 0.75);
+  --bar-track: rgb(255 255 255 / 0.7);
+  --fab-shadow: 0 6px 18px rgb(85 114 96 / 0.32);
+  --backdrop: rgb(46 56 50 / 0.34);
+  --sheet-shadow: 0 -8px 30px rgb(46 56 50 / 0.14);
+  --focus-glow: rgb(124 154 133 / 0.22);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235d6861' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  --tone-coral-bg: #fbe9e3;
+  --tone-coral-ink: #b0513b;
+  --tone-sky-bg: #e5eef6;
+  --tone-sky-ink: #3f6688;
+  --tone-sage-bg: #e6eee7;
+  --tone-sage-ink: #4a6a54;
+  --tone-lilac-bg: #ece8f5;
+  --tone-lilac-ink: #66579a;
+  --tone-amber-bg: #f7eed8;
+  --tone-amber-ink: #876522;
+  --tone-rose-bg: #f8e7ec;
+  --tone-rose-ink: #a04e67;
+}
+
+/* 다크 테마: OS 설정(prefers-color-scheme)을 따른다. 위 @theme · :root 의 색을 같은 이름으로 덮어쓴다.
+   색 토큰을 더하면 여기에도 값을 넣는다(tests/theme.test.ts 가 빠진 것을 잡는다) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-ivory: #151816;
+    --color-paper: #1e2220;
+    --color-raised: #3d4540;
+    --color-sand: #282d2a;
+    --color-line: #353c38;
+    --color-ink: #e9ede9;
+    --color-ink-2: #b4bdb7;
+    --color-ink-3: #8f9892;
+    --color-sage: #8fb59c;
+    --color-sage-deep: #a5c8b0;
+    --color-sage-soft: #233129;
+    --color-sage-fill: #8fb59c;
+    --color-on-fill: #132019;
+    --color-rim: #4d5650;
+    --color-sky: #8ab4d8;
+    --color-sky-deep: #a3c6e4;
+    --color-sky-soft: #1f2d3a;
+    --color-coral: #f3a492;
+    --color-coral-soft: #3b2520;
+    --color-amber-ink: #e2c07a;
+    --color-amber-soft: #362d19;
+
+    --hero-from: #24332b;
+    --hero-to: #202e3b;
+    --hero-tile: rgb(255 255 255 / 0.07);
+    --bar-track: rgb(255 255 255 / 0.14);
+    --fab-shadow: 0 6px 18px rgb(0 0 0 / 0.5);
+    --backdrop: rgb(0 0 0 / 0.58);
+    --sheet-shadow: 0 -8px 30px rgb(0 0 0 / 0.45);
+    --focus-glow: rgb(143 181 156 / 0.28);
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b4bdb7' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+    --tone-coral-bg: #3b2520;
+    --tone-coral-ink: #f3a492;
+    --tone-sky-bg: #1f2d3a;
+    --tone-sky-ink: #a3c6e4;
+    --tone-sage-bg: #233129;
+    --tone-sage-ink: #a5c8b0;
+    --tone-lilac-bg: #2b2740;
+    --tone-lilac-ink: #bcb0ec;
+    --tone-amber-bg: #362d19;
+    --tone-amber-ink: #e2c07a;
+    --tone-rose-bg: #3a2430;
+    --tone-rose-ink: #eda3ba;
+  }
 }
 
 html {
@@ -130,7 +210,7 @@ button {
   right: max(16px, calc((100vw - var(--shell-w)) / 2 + 16px));
   bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px);
   z-index: 25;
-  box-shadow: 0 6px 18px rgb(85 114 96 / 0.32);
+  box-shadow: var(--fab-shadow);
 }
 
 .no-scrollbar {
@@ -150,32 +230,35 @@ button {
 
 .hero {
   border-radius: 22px;
-  background: linear-gradient(135deg, #e3ede5 0%, #e5eef6 100%);
+  background: linear-gradient(135deg, var(--hero-from) 0%, var(--hero-to) 100%);
+}
+.hero-tile {
+  background: var(--hero-tile);
 }
 
 .tone-coral {
-  --tone-bg: #fbe9e3;
-  --tone-ink: #b0513b;
+  --tone-bg: var(--tone-coral-bg);
+  --tone-ink: var(--tone-coral-ink);
 }
 .tone-sky {
-  --tone-bg: #e5eef6;
-  --tone-ink: #3f6688;
+  --tone-bg: var(--tone-sky-bg);
+  --tone-ink: var(--tone-sky-ink);
 }
 .tone-sage {
-  --tone-bg: #e6eee7;
-  --tone-ink: #4a6a54;
+  --tone-bg: var(--tone-sage-bg);
+  --tone-ink: var(--tone-sage-ink);
 }
 .tone-lilac {
-  --tone-bg: #ece8f5;
-  --tone-ink: #66579a;
+  --tone-bg: var(--tone-lilac-bg);
+  --tone-ink: var(--tone-lilac-ink);
 }
 .tone-amber {
-  --tone-bg: #f7eed8;
-  --tone-ink: #876522;
+  --tone-bg: var(--tone-amber-bg);
+  --tone-ink: var(--tone-amber-ink);
 }
 .tone-rose {
-  --tone-bg: #f8e7ec;
-  --tone-ink: #a04e67;
+  --tone-bg: var(--tone-rose-bg);
+  --tone-ink: var(--tone-rose-ink);
 }
 
 .badge {
@@ -208,7 +291,7 @@ button {
 .field:focus {
   outline: none;
   border-color: var(--color-sage);
-  box-shadow: 0 0 0 3px rgb(124 154 133 / 0.22);
+  box-shadow: 0 0 0 3px var(--focus-glow);
 }
 textarea.field {
   resize: none;
@@ -216,7 +299,7 @@ textarea.field {
 }
 select.field {
   padding-right: 36px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235d6861' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: var(--chevron);
   background-repeat: no-repeat;
   background-position: right 12px center;
 }
@@ -240,8 +323,8 @@ select.field {
   transform: scale(0.97);
 }
 .btn-primary {
-  background: var(--color-sage-deep);
-  color: #fff;
+  background: var(--color-sage-fill);
+  color: var(--color-on-fill);
 }
 .btn-soft {
   background: var(--color-sage-soft);
@@ -282,18 +365,18 @@ select.field {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  border: 2px solid #c9cfc9;
+  border: 2px solid var(--color-rim);
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--color-on-fill);
   transition:
     background-color 0.16s ease,
     border-color 0.16s ease,
     transform 0.16s ease;
 }
 .check[aria-pressed='true'] .check-ring {
-  background: var(--color-sage-deep);
-  border-color: var(--color-sage-deep);
+  background: var(--color-sage-fill);
+  border-color: var(--color-sage-fill);
 }
 .check:active .check-ring {
   transform: scale(0.88);
@@ -316,14 +399,14 @@ select.field {
 .bar {
   height: 8px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.7);
+  background: var(--bar-track);
   overflow: hidden;
 }
 .bar > span {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--color-sage-deep);
+  background: var(--color-sage-fill);
   transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -333,7 +416,7 @@ select.field {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgb(46 56 50 / 0.34);
+  background: var(--backdrop);
   animation: fade-in 0.18s ease;
 }
 .sheet-panel {
@@ -349,7 +432,7 @@ select.field {
   flex-direction: column;
   background: var(--color-ivory);
   border-radius: 22px 22px 0 0;
-  box-shadow: 0 -8px 30px rgb(46 56 50 / 0.14);
+  box-shadow: var(--sheet-shadow);
   animation: slide-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .sheet-body {

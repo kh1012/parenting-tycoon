@@ -47,7 +47,7 @@ export function ResidenceView({ state }: { state: AppState }) {
                 aria-checked={active}
                 onClick={() => setResidence({ choice: choice.id })}
                 className={`h-11 rounded-xl text-[15px] font-bold transition-colors ${
-                  active ? 'bg-paper text-ink shadow-sm' : 'text-ink-3'
+                  active ? 'bg-raised text-ink shadow-sm' : 'text-ink-3'
                 }`}
               >
                 {choice.label}
@@ -134,8 +134,8 @@ export function ResidenceView({ state }: { state: AppState }) {
                   className="flex w-full items-start gap-3 px-4 py-3.5 text-left"
                 >
                   <span
-                    className={`mt-0.5 grid h-6 w-6 flex-none place-items-center rounded-full border-2 text-white transition-colors ${
-                      checked ? 'border-sage-deep bg-sage-deep' : 'border-[#c9cfc9]'
+                    className={`mt-0.5 grid h-6 w-6 flex-none place-items-center rounded-full border-2 text-on-fill transition-colors ${
+                      checked ? 'border-sage-fill bg-sage-fill' : 'border-rim'
                     }`}
                   >
                     {checked ? <Check size={14} strokeWidth={3} /> : null}

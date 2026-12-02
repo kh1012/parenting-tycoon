@@ -27,7 +27,7 @@ export function InstallBanner({ onOpen, onDismiss }: { onOpen: () => void; onDis
 function Step({ index, children }: { index: number; children: ReactNode }) {
   return (
     <li className="flex items-start gap-3">
-      <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-sage-deep text-[14px] font-bold text-white">
+      <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-sage-fill text-[14px] font-bold text-on-fill">
         {index}
       </span>
       <span className="pt-0.5 text-[15px] leading-[1.55] text-ink">{children}</span>

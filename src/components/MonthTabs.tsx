@@ -39,19 +39,19 @@ export function MonthTabs({ tabs, selected, current, progress, onSelect }: Props
             data-index={tab.index}
             onClick={() => onSelect(tab.index)}
             className={`relative flex h-[58px] min-w-[66px] flex-none flex-col items-center justify-center rounded-2xl border px-2 transition-colors ${
-              active ? 'border-sage-deep bg-sage-deep text-white' : 'border-line bg-paper text-ink'
+              active ? 'border-sage-fill bg-sage-fill text-on-fill' : 'border-line bg-paper text-ink'
             }`}
           >
             <span className="flex items-center gap-1 text-[16px] font-bold leading-none">
               {tab.month}월
-              {allDone ? <Check size={14} strokeWidth={3} className={active ? 'text-white' : 'text-sage-deep'} /> : null}
+              {allDone ? <Check size={14} strokeWidth={3} className={active ? 'text-on-fill' : 'text-sage-deep'} /> : null}
             </span>
-            <span className={`mt-1.5 text-[11.5px] leading-none ${active ? 'text-white/85' : 'text-ink-3'}`}>
+            <span className={`mt-1.5 text-[11.5px] leading-none ${active ? 'text-on-fill/85' : 'text-ink-3'}`}>
               {monthStageLabel(tab.index)}
             </span>
             {tab.index === current ? (
               <span
-                className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${active ? 'bg-white' : 'bg-coral'}`}
+                className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${active ? 'bg-on-fill' : 'bg-coral'}`}
                 aria-label="이번 달"
               />
             ) : null}
