@@ -10,6 +10,10 @@ import { VitePWA } from 'vite-plugin-pwa'
 const base = process.env.BASE_PATH ?? '/'
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
+// 동기화 데이터를 두는 비공개 저장소. 앱 저장소 이름 뒤에 -data 를 붙인 것이다.
+// GitHub Actions 에서는 GITHUB_REPOSITORY(소유자/이름)가 자동으로 들어온다. 다른 저장소를 쓰려면 SYNC_REPO 로 넘긴다
+const syncRepo = process.env.SYNC_REPO ?? `${process.env.GITHUB_REPOSITORY ?? 'kh1012/parenting-tycoon'}-data`
+
 /** 설정 화면에 버전과 함께 보여 줄 빌드 표시: 커밋 앞 7자리, git 이 없으면 dev */
 function buildCommit(): string {
   try {
@@ -25,6 +29,7 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(pkg.version),
     __APP_COMMIT__: JSON.stringify(buildCommit()),
     __APP_BUILT_AT__: JSON.stringify(new Date().toISOString()),
+    __SYNC_REPO__: JSON.stringify(syncRepo),
   },
   plugins: [
     react(),

@@ -183,7 +183,8 @@ export function update(recipe: (prev: AppState) => AppState): void {
   for (const listener of listeners) listener()
 }
 
-function subscribe(listener: () => void): () => void {
+/** 상태가 바뀔 때마다 부른다. 화면은 useAppState 를 쓰고, 이 함수는 동기화(autosync.ts)가 쓴다 */
+export function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }

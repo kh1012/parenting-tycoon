@@ -2,7 +2,7 @@ import { todayYmd } from './date'
 import { normalize } from './store'
 import type { AppState } from './types'
 
-const APP_ID = 'parenting-tycoon'
+export const APP_ID = 'parenting-tycoon'
 
 export function exportJson(state: AppState): string {
   return JSON.stringify({ app: APP_ID, version: 1, exportedAt: new Date().toISOString(), state }, null, 2)

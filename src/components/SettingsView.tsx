@@ -1,11 +1,13 @@
 import { Download, Moon, RefreshCw, RotateCcw, Smartphone, SquarePlus, Sun, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { disconnectSync, useSyncStatus } from '../lib/autosync'
 import { backupFileName, exportJson, parseBackup, saveBackupFile } from '../lib/backup'
 import { DEFAULT_BIRTH, formatFull, isValidYmd } from '../lib/date'
 import { hasSaveFailed, replaceState, resetAll, restoreHidden, setProfile } from '../lib/store'
 import { applyUpdate, checkForUpdate, type UpdateCheck } from '../lib/sw'
 import { setTheme, type ThemeChoice, useTheme } from '../lib/theme'
 import type { AppState } from '../lib/types'
+import { SyncSection } from './SyncSection'
 import { Field, SectionTitle } from './ui'
 
 interface Props {
@@ -37,6 +39,7 @@ export function SettingsView({ state, standalone, updateReady, onOpenInstall }: 
   const [confirmReset, setConfirmReset] = useState(false)
   const [checking, setChecking] = useState(false)
   const theme = useTheme()
+  const synced = useSyncStatus().connected
 
   // 설정을 열 때 새 버전을 한 번 확인한다. 있으면 알림이 뜬다
   useEffect(() => {
@@ -152,12 +155,15 @@ export function SettingsView({ state, standalone, updateReady, onOpenInstall }: 
         </section>
       </div>
 
+      <SyncSection />
+
       <div className="mt-7">
         <SectionTitle>백업</SectionTitle>
         <section className="card p-4">
           <p className="text-[14px] leading-[1.55] text-ink-2">
-            체크, 메모, 연락처, 직접 더한 할 일은 이 기기에만 저장돼요. JSON 파일로 내보내 두면 기기를 바꾸거나 배우자 폰으로 옮길 때 불러올 수
-            있어요.
+            {synced
+              ? '동기화를 켜 두어도 JSON 파일로 내보내 두면 실수로 지운 내용을 되돌릴 때 불러올 수 있어요.'
+              : '체크, 메모, 연락처, 직접 더한 할 일은 이 기기에만 저장돼요. JSON 파일로 내보내 두면 기기를 바꾸거나 배우자 폰으로 옮길 때 불러올 수 있어요.'}
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" className="btn btn-primary" onClick={() => void exportBackup()}>
@@ -180,7 +186,9 @@ export function SettingsView({ state, standalone, updateReady, onOpenInstall }: 
               if (file) void importBackup(file)
             }}
           />
-          <p className="mt-2 text-[12.5px] leading-snug text-ink-3">불러오면 지금 내용이 백업 파일의 내용으로 바뀌어요.</p>
+          <p className="mt-2 text-[12.5px] leading-snug text-ink-3">
+            불러오면 지금 내용이 백업 파일의 내용으로 바뀌어요.{synced ? ' 동기화 중이면 배우자 기기의 내용도 함께 바뀌어요.' : ''}
+          </p>
           {notice ? (
             <p
               role="status"
@@ -236,9 +244,16 @@ export function SettingsView({ state, standalone, updateReady, onOpenInstall }: 
                 setConfirmReset(true)
                 return
               }
+              // 이 기기만 처음 상태로 돌린다. 연결을 먼저 끊어 배우자 기기와 저장소의 내용은 지우지 않는다
+              disconnectSync()
               resetAll()
               setConfirmReset(false)
-              setNotice({ tone: 'ok', text: '모든 내용을 처음 상태로 되돌렸어요.' })
+              setNotice({
+                tone: 'ok',
+                text: synced
+                  ? '이 기기의 내용을 처음 상태로 되돌리고 동기화 연결을 끊었어요. 배우자 기기의 내용은 그대로예요.'
+                  : '모든 내용을 처음 상태로 되돌렸어요.',
+              })
             }}
           >
             <Trash2 size={19} className="flex-none text-coral" />
