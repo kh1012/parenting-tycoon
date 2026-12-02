@@ -1,0 +1,179 @@
+import { Download, RotateCcw, SquarePlus, Trash2, Upload } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { backupFileName, exportJson, parseBackup, saveBackupFile } from '../lib/backup'
+import { DEFAULT_BIRTH, formatFull, isValidYmd } from '../lib/date'
+import { hasSaveFailed, replaceState, resetAll, restoreHidden, setProfile } from '../lib/store'
+import type { AppState } from '../lib/types'
+import { Field, SectionTitle } from './ui'
+
+interface Props {
+  state: AppState
+  standalone: boolean
+  onOpenInstall: () => void
+}
+
+type Notice = { tone: 'ok' | 'bad'; text: string }
+
+export function SettingsView({ state, standalone, onOpenInstall }: Props) {
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [confirmReset, setConfirmReset] = useState(false)
+
+  useEffect(() => {
+    if (!confirmReset) return
+    const timer = setTimeout(() => setConfirmReset(false), 4000)
+    return () => clearTimeout(timer)
+  }, [confirmReset])
+
+  async function exportBackup() {
+    const result = await saveBackupFile(backupFileName(), exportJson(state))
+    if (result === 'cancelled') return
+    setNotice({
+      tone: 'ok',
+      text: result === 'shared' ? '백업 파일을 내보냈어요.' : '백업 파일을 내려받았어요. 파일 앱의 다운로드 폴더를 확인해 주세요.',
+    })
+  }
+
+  async function importBackup(file: File) {
+    try {
+      const next = parseBackup(await file.text())
+      replaceState(next)
+      setNotice({ tone: 'ok', text: `백업을 불러왔어요. 출산일 ${formatFull(next.profile.birthDate)} 기준으로 바뀌었어요.` })
+    } catch (error) {
+      setNotice({ tone: 'bad', text: error instanceof Error ? error.message : '파일을 읽지 못했어요.' })
+    }
+  }
+
+  return (
+    <div className="px-4 pt-3">
+      <header className="px-1 pb-3">
+        <h1 className="text-[22px] font-extrabold tracking-tight">설정</h1>
+      </header>
+
+      {hasSaveFailed() ? (
+        <p className="mb-3 rounded-2xl bg-coral-soft px-4 py-3 text-[14px] leading-snug text-coral">
+          이 기기에 저장하지 못했어요. 개인정보 보호 브라우징을 끄거나 저장 공간을 확인한 뒤, 백업 내보내기로 내용을 먼저 보관해 주세요.
+        </p>
+      ) : null}
+
+      <section className="card space-y-4 p-4">
+        <Field label="태명 또는 이름">
+          <input
+            className="field"
+            value={state.profile.name}
+            onChange={(event) => setProfile({ name: event.target.value })}
+            placeholder="예: 튼튼이"
+            maxLength={20}
+          />
+        </Field>
+        <Field
+          label="출산일 (예정일)"
+          hint="D-Day, 월령, 월별 탭, 기한이 이 날짜로 계산돼요. 실제 출산일이 정해지면 바꿔 주세요."
+        >
+          <input
+            className="field"
+            type="date"
+            value={state.profile.birthDate}
+            onChange={(event) => {
+              if (isValidYmd(event.target.value)) setProfile({ birthDate: event.target.value })
+            }}
+          />
+        </Field>
+        {state.profile.birthDate !== DEFAULT_BIRTH ? (
+          <button type="button" className="btn btn-plain btn-sm" onClick={() => setProfile({ birthDate: DEFAULT_BIRTH })}>
+            <RotateCcw size={14} />
+            예정일(2027.2.27)로 되돌리기
+          </button>
+        ) : null}
+      </section>
+
+      <div className="mt-7">
+        <SectionTitle>백업</SectionTitle>
+        <section className="card p-4">
+          <p className="text-[14px] leading-[1.55] text-ink-2">
+            체크, 메모, 연락처, 직접 더한 할 일은 이 기기에만 저장돼요. JSON 파일로 내보내 두면 기기를 바꾸거나 배우자 폰으로 옮길 때 불러올 수
+            있어요.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" className="btn btn-primary" onClick={() => void exportBackup()}>
+              <Download size={17} />
+              내보내기
+            </button>
+            <button type="button" className="btn btn-soft" onClick={() => fileInput.current?.click()}>
+              <Upload size={17} />
+              불러오기
+            </button>
+          </div>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void importBackup(file)
+            }}
+          />
+          <p className="mt-2 text-[12.5px] leading-snug text-ink-3">불러오면 지금 내용이 백업 파일의 내용으로 바뀌어요.</p>
+          {notice ? (
+            <p
+              role="status"
+              className={`mt-3 rounded-xl px-3 py-2.5 text-[14px] leading-snug ${
+                notice.tone === 'ok' ? 'bg-sage-soft text-sage-deep' : 'bg-coral-soft text-coral'
+              }`}
+            >
+              {notice.text}
+            </p>
+          ) : null}
+        </section>
+      </div>
+
+      <div className="mt-7">
+        <SectionTitle>앱</SectionTitle>
+        <section className="card divide-y divide-line">
+          <button type="button" className="flex min-h-[56px] w-full items-center gap-3 px-4 text-left" onClick={onOpenInstall}>
+            <SquarePlus size={19} className="flex-none text-sage-deep" />
+            <span className="flex-1 text-[15px] font-semibold">홈 화면에 추가하는 방법</span>
+            <span className="text-[13px] text-ink-3">{standalone ? '추가됨' : '보기'}</span>
+          </button>
+          <button
+            type="button"
+            className="flex min-h-[56px] w-full items-center gap-3 px-4 text-left disabled:opacity-45"
+            disabled={state.hidden.length === 0}
+            onClick={() => {
+              const count = state.hidden.length
+              restoreHidden()
+              setNotice({ tone: 'ok', text: `지운 기본 항목 ${count}개를 되돌렸어요.` })
+            }}
+          >
+            <RotateCcw size={19} className="flex-none text-sage-deep" />
+            <span className="flex-1 text-[15px] font-semibold">지운 기본 항목 되돌리기</span>
+            <span className="text-[13px] text-ink-3">{state.hidden.length}개</span>
+          </button>
+          <button
+            type="button"
+            className="flex min-h-[56px] w-full items-center gap-3 px-4 text-left"
+            onClick={() => {
+              if (!confirmReset) {
+                setConfirmReset(true)
+                return
+              }
+              resetAll()
+              setConfirmReset(false)
+              setNotice({ tone: 'ok', text: '모든 내용을 처음 상태로 되돌렸어요.' })
+            }}
+          >
+            <Trash2 size={19} className="flex-none text-coral" />
+            <span className="flex-1 text-[15px] font-semibold text-coral">
+              {confirmReset ? '한 번 더 누르면 모두 지워요' : '모든 내용 지우고 처음부터'}
+            </span>
+          </button>
+        </section>
+        <p className="mt-4 px-1 text-[12.5px] leading-relaxed text-ink-3">
+          육아 타이쿤 {__APP_VERSION__} ({__APP_COMMIT__}) · 빌드 {__APP_BUILT_AT__.slice(0, 16).replace('T', ' ')} UTC
+        </p>
+      </div>
+    </div>
+  )
+}
