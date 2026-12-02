@@ -39,6 +39,8 @@
 
 합치는 규칙은 다음과 같습니다. 기기마다 마지막으로 맞춘 상태를 보관하고, 그 뒤 이 기기에서 바뀐 항목과 저장소에서 바뀐 항목을 각각 구해 둘 다 적용합니다. 항목 단위는 체크 하나, 메모 하나, 직접 더한 할 일 하나, 연락처 카드 하나, 프로필과 전입지의 값 하나입니다. 그래서 서로 다른 항목을 고치면 둘 다 남고, 체크를 풀거나 항목을 지운 것도 전달됩니다. 같은 항목을 둘이 고쳤으면 나중에 올린 쪽 값이 남습니다. 긴급 메모는 통째로 한 항목이라 둘이 동시에 고치면 한쪽 글이 사라집니다. 처음 연결할 때는 두 기기의 내용을 모으고, 겹치는 항목은 저장소 값을 둡니다.
 
+연결하면 설정의 동기화 영역에 연결 인원이 보입니다. 연결한 기기는 `state.json`의 `devices`(앱 내용인 `state` 옆)에 무작위 기기 id와 마지막으로 다녀간 시각을 적고, 최근 14일 안에 다녀간 기기 수를 셉니다. 사람이 아니라 기기를 세므로 한 사람이 기기 두 대를 연결하면 2명입니다. 다녀간 시각은 내용을 올릴 때 함께 다시 적고, 올릴 내용이 없어도 20시간이 지나면 한 번 올려 다시 적습니다. 연결 끊기를 누르면 목록에서 그 기기만 빠집니다. 끊지 않고 앱을 지운 기기는 14일 뒤부터 세지 않고, 60일이 지나면 목록에서 지웁니다. 기기 id는 그 기기의 localStorage(`parenting-tycoon:device`)에 두고 백업 파일에는 넣지 않습니다. 0.4.0 기기는 올릴 때 `devices`를 넣지 않아 목록이 비는데, 0.5.0 기기가 다음에 맞출 때 자기 항목을 다시 적습니다.
+
 올릴 때마다 데이터 저장소에 commit이 하나 생깁니다. 잘못 지운 내용은 그 저장소의 commit 기록에서 예전 `state.json`을 받아 설정의 불러오기로 되돌릴 수 있습니다(백업 파일과 같은 구조입니다).
 
 설정의 모든 내용 지우고 처음부터는 그 기기만 처음 상태로 돌리고 동기화 연결을 끊습니다. 배우자 기기와 저장소의 내용은 지우지 않습니다. 백업 불러오기는 동기화 중이면 배우자 기기의 내용도 함께 바꿉니다.
@@ -91,7 +93,8 @@ React 19, Vite 8, TypeScript, Tailwind CSS 4, lucide-react, vite-plugin-pwa를 �
 - `src/data/residence.ts` 분당과 서울 비교표, 체크포인트, 공공 상담 번호
 - `src/lib/store.ts` localStorage 저장과 상태 변경
 - `src/lib/merge.ts` 두 기기 내용을 항목 단위로 합치는 규칙
-- `src/lib/sync.ts` 데이터 저장소의 `state.json`을 GitHub Contents API로 읽고 쓰기(받기, 합치기, 올리기, sha가 어긋나면 다시)
+- `src/lib/sync.ts` 데이터 저장소의 `state.json`을 GitHub Contents API로 읽고 쓰기(받기, 합치기, 올리기, sha가 어긋나면 다시), 기기 목록으로 연결 인원 세기
+- `src/lib/device.ts` 연결 인원을 세는 데 쓰는 기기 id(localStorage `parenting-tycoon:device`)
 - `src/lib/autosync.ts` 언제 맞출지 걸기, 토큰 저장(localStorage `parenting-tycoon:sync`)
 - `src/lib/date.ts` D-Day, 월령, 기한 날짜 계산
 - `src/index.css` 색 토큰과 다크 테마 값(`@variant dark` 블록, 걸리는 조건은 `@custom-variant dark`), `tests/theme.test.ts`가 빠진 값과 글자 대비를 검사

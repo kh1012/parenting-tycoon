@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { loadDeviceId } from './device'
 import { getState, replaceState, subscribe as subscribeStore } from './store'
 import { createSync, type SyncStatus } from './sync'
 
@@ -18,6 +19,7 @@ const RESUME_GAP_MS = 5000
 const engine = createSync({
   fetch: (input, init) => fetch(input, init),
   repo: __SYNC_REPO__,
+  deviceId: loadDeviceId(typeof localStorage === 'undefined' ? null : localStorage),
   now: () => new Date(),
   storage: {
     read() {
@@ -101,10 +103,10 @@ export async function connectSync(token: string): Promise<SyncStatus> {
   return status
 }
 
-/** 이 기기에서 토큰을 지운다. 앱 내용과 저장소 파일은 그대로다 */
+/** 이 기기에서 토큰을 지운다. 앱 내용과 저장소의 내용은 그대로고, 저장소의 기기 목록에서 이 기기만 뒤에서 뺀다 */
 export function disconnectSync(): void {
   window.clearTimeout(pushTimer)
-  engine.disconnect()
+  void engine.disconnect()
 }
 
 /** 설정의 "지금 동기화" */

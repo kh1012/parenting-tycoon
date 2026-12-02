@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultState } from './store'
-import { createSync } from './sync'
+import { createSync, type Devices } from './sync'
 import type { AppState } from './types'
 
 const REPO = 'someone/app-data'
@@ -42,6 +42,16 @@ function fakeGitHub(token = 'good-token') {
     },
     state(): AppState & { installDismissed?: boolean } {
       return (JSON.parse(hub.file?.text ?? '{}') as { state: AppState }).state
+    },
+    /** 저장소 파일에 적힌 기기 목록. 없으면 undefined */
+    devices(): Devices | undefined {
+      return (JSON.parse(hub.file?.text ?? '{}') as { devices?: Devices }).devices
+    },
+    /** 저장소 파일의 JSON 을 고쳐 다시 넣는다(다른 기기나 옛 버전이 올린 상황을 만든다) */
+    edit(recipe: (file: Record<string, unknown>) => void) {
+      const file = JSON.parse(hub.file!.text) as Record<string, unknown>
+      recipe(file)
+      hub.put(`${JSON.stringify(file, null, 2)}\n`)
     },
     fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
       if (hub.offline) throw new TypeError('Failed to fetch')
@@ -92,9 +102,22 @@ function fakeGitHub(token = 'good-token') {
 
 type Hub = ReturnType<typeof fakeGitHub>
 
+const NOW = '2027-03-05T01:02:03.000Z'
+const HOUR = 3_600_000
+const DAY = 24 * HOUR
+let deviceSeq = 0
+
+/** NOW 에서 ms 만큼 지난(음수면 앞선) 시각 */
+function at(ms: number): string {
+  return new Date(Date.parse(NOW) + ms).toISOString()
+}
+
 /** 기기 한 대: 앱 상태와 동기화 기록(토큰 · 마지막으로 맞춘 상태)을 따로 가진다 */
-function device(hub: Hub, initial: Partial<AppState> = {}, saved: string | null = null) {
+function device(hub: Hub, initial: Partial<AppState> = {}, saved: string | null = null, id = `dev-${(deviceSeq += 1)}`) {
   const box = {
+    id,
+    /** 이 기기의 시계 */
+    now: NOW,
     state: { ...defaultState(), ...initial } as AppState,
     saved,
     /** 받은 내용을 이 기기에 적용하는 순간마다 "올릴 것이 있는지"를 적어 둔다 */
@@ -106,7 +129,8 @@ function device(hub: Hub, initial: Partial<AppState> = {}, saved: string | null 
   const sync = createSync({
     fetch: (input, init) => hub.fetch(input, init),
     repo: REPO,
-    now: () => new Date('2027-03-05T01:02:03.000Z'),
+    deviceId: id,
+    now: () => new Date(box.now),
     storage: {
       read: () => box.saved,
       write: (text) => {
@@ -320,9 +344,9 @@ describe('연결한 뒤 주고받기', () => {
     const { hub, a } = await pair()
     a.set({ checks: { x: T1 } })
     await a.sync.sync()
-    a.sync.disconnect()
+    await a.sync.disconnect()
     expect(a.saved).toBeNull()
-    expect(a.sync.status()).toMatchObject({ connected: false, error: null, syncedAt: null })
+    expect(a.sync.status()).toMatchObject({ connected: false, error: null, syncedAt: null, peers: null })
     expect(a.state.checks).toEqual({ x: T1 })
 
     const gets = hub.gets
@@ -333,10 +357,17 @@ describe('연결한 뒤 주고받기', () => {
   it('주고받는 중에 연결을 끊으면 끊은 상태로 남는다', async () => {
     const { hub, a } = await pair()
     a.set({ checks: { x: T1 } })
-    hub.beforePut = () => a.sync.disconnect()
+    let leaving: Promise<void> | undefined
+    hub.beforePut = () => {
+      leaving = a.sync.disconnect()
+    }
     const status = await a.sync.sync()
     expect(status).toMatchObject({ connected: false, error: null, syncedAt: null })
     expect(a.saved).toBeNull()
+    // 보내던 올리기가 내 항목을 다시 적어 넣어도, 그 뒤에 빼서 목록에 남지 않는다
+    await leaving
+    expect(hub.devices()).not.toHaveProperty(a.id)
+    expect(hub.state().checks).toEqual({ x: T1 })
   })
 
   it('받는 중에 연결을 끊고 이 기기 내용을 지워도 지운 내용을 올리지 않는다', async () => {
@@ -344,12 +375,16 @@ describe('연결한 뒤 주고받기', () => {
     a.set({ checks: { x: T1 } })
     await a.sync.sync()
     const puts = hub.puts
+    let leaving: Promise<void> | undefined
     hub.beforeGet = () => {
-      a.sync.disconnect()
+      leaving = a.sync.disconnect()
       a.state = defaultState()
     }
     await a.sync.sync()
-    expect(hub.puts).toBe(puts)
+    await leaving
+    // 올라간 것은 기기 목록에서 이 기기를 뺀 것 하나뿐이고, 내용은 그대로다
+    expect(hub.puts).toBe(puts + 1)
+    expect(hub.devices()).not.toHaveProperty(a.id)
     expect(hub.state().checks).toEqual({ x: T1 })
     expect(a.state.checks).toEqual({})
     expect(a.sync.status()).toMatchObject({ connected: false, busy: false, error: null })
@@ -369,7 +404,7 @@ describe('연결한 뒤 주고받기', () => {
     b.set({ checks: { y: T2 } })
     await b.sync.sync()
 
-    const reopened = device(hub, a.state, a.saved)
+    const reopened = device(hub, a.state, a.saved, a.id)
     reopened.set({ checks: { x: T1 } })
     expect(reopened.sync.status().connected).toBe(true)
     await reopened.sync.sync()
@@ -384,5 +419,238 @@ describe('연결한 뒤 주고받기', () => {
     stop()
     expect(seen[0]).toBe(true)
     expect(seen.at(-1)).toBe(false)
+  })
+})
+
+describe('연결 인원', () => {
+  async function pair() {
+    const hub = fakeGitHub()
+    const a = device(hub)
+    const b = device(hub)
+    await a.sync.connect('good-token')
+    await b.sync.connect('good-token')
+    await a.sync.sync()
+    return { hub, a, b }
+  }
+
+  it('연결하면 저장소의 기기 목록에 이 기기를 적고, 연결한 기기 수를 알려 준다', async () => {
+    const hub = fakeGitHub()
+    const a = device(hub)
+    const b = device(hub)
+    expect(a.sync.status().peers).toBeNull()
+
+    expect((await a.sync.connect('good-token')).peers).toBe(1)
+    expect(hub.devices()).toEqual({ [a.id]: { seenAt: NOW } })
+
+    expect((await b.sync.connect('good-token')).peers).toBe(2)
+    expect(hub.devices()).toEqual({ [a.id]: { seenAt: NOW }, [b.id]: { seenAt: NOW } })
+
+    expect((await a.sync.sync()).peers).toBe(2)
+  })
+
+  it('기기 목록은 백업 파일 구조의 state 밖에 두고 앱 내용에는 섞지 않는다', async () => {
+    const { hub, a } = await pair()
+    const file = JSON.parse(hub.file!.text) as { state: Record<string, unknown> }
+    expect('devices' in file.state).toBe(false)
+    expect(JSON.stringify(a.state)).not.toContain(a.id)
+  })
+
+  it('다녀간 지 20시간이 안 됐으면 다시 적으려고 올리지 않는다', async () => {
+    const { hub, a } = await pair()
+    const puts = hub.puts
+    a.now = at(19 * HOUR)
+    expect((await a.sync.sync()).peers).toBe(2)
+    expect(hub.puts).toBe(puts)
+  })
+
+  it('20시간이 지나면 바뀐 내용이 없어도 한 번 올려 다녀간 시각을 다시 적는다', async () => {
+    const { hub, a, b } = await pair()
+    const puts = hub.puts
+    a.now = at(21 * HOUR)
+    await a.sync.sync()
+    expect(hub.puts).toBe(puts + 1)
+    expect(hub.devices()).toEqual({ [a.id]: { seenAt: at(21 * HOUR) }, [b.id]: { seenAt: NOW } })
+
+    await a.sync.sync()
+    expect(hub.puts).toBe(puts + 1)
+  })
+
+  it('한 기기가 다시 적은 것을 받은 다른 기기는 따라 올리지 않는다', async () => {
+    const { hub, a, b } = await pair()
+    a.now = at(21 * HOUR)
+    b.now = at(2 * HOUR)
+    await a.sync.sync()
+    const puts = hub.puts
+    for (let round = 0; round < 3; round += 1) {
+      await b.sync.sync()
+      await a.sync.sync()
+    }
+    expect(hub.puts).toBe(puts)
+    expect(b.sync.status().peers).toBe(2)
+  })
+
+  it('둘 다 20시간이 지났으면 한 번씩만 올리고 멈춘다', async () => {
+    const { hub, a, b } = await pair()
+    const puts = hub.puts
+    a.now = at(21 * HOUR)
+    b.now = at(21 * HOUR)
+    for (let round = 0; round < 3; round += 1) {
+      await a.sync.sync()
+      await b.sync.sync()
+    }
+    expect(hub.puts).toBe(puts + 2)
+  })
+
+  it('내용을 올릴 때는 다녀간 시각도 함께 다시 적는다', async () => {
+    const { hub, a } = await pair()
+    a.now = at(3 * HOUR)
+    a.set({ checks: { x: T1 } })
+    await a.sync.sync()
+    expect(hub.devices()?.[a.id]).toEqual({ seenAt: at(3 * HOUR) })
+  })
+
+  it('14일 넘게 다녀가지 않은 기기는 세지 않는다', async () => {
+    const { hub, a, b } = await pair()
+    a.now = at(14 * DAY + HOUR)
+    const status = await a.sync.sync()
+    expect(status.peers).toBe(1)
+    // 세지 않을 뿐 목록에서 지우지는 않는다
+    expect(hub.devices()).toHaveProperty(b.id)
+  })
+
+  it('60일 넘게 안 보인 기기는 다른 일로 올릴 때 목록에서 지우고, 지우려고 따로 올리지는 않는다', async () => {
+    const { hub, a, b } = await pair()
+    hub.edit((file) => {
+      ;(file.devices as Devices).gone = { seenAt: at(-61 * DAY) }
+    })
+    await a.sync.sync()
+    const puts = hub.puts
+    await a.sync.sync()
+    expect(hub.puts).toBe(puts)
+    expect(hub.devices()).toHaveProperty('gone')
+
+    a.set({ checks: { x: T1 } })
+    await a.sync.sync()
+    expect(Object.keys(hub.devices()!).sort()).toEqual([a.id, b.id].sort())
+  })
+
+  it('형식이 틀린 기기 항목은 읽지 않는다', async () => {
+    const { hub, a } = await pair()
+    hub.edit((file) => {
+      Object.assign(file.devices as object, { broken: 'x', empty: {}, bad: { seenAt: '언젠가' } })
+    })
+    expect((await a.sync.sync()).peers).toBe(2)
+  })
+
+  it('옛 버전 기기가 기기 목록 없이 올리면 다음에 맞출 때 다시 적고, 서로 번갈아 올리지 않는다', async () => {
+    const { hub, a, b } = await pair()
+    // 0.4.0 은 state 가 바뀔 때만 올리고, 올릴 때 devices 를 넣지 않는다
+    hub.edit((file) => {
+      delete file.devices
+      ;(file.state as AppState).quickMemo = '옛 버전에서 쓴 글'
+    })
+    expect(hub.devices()).toBeUndefined()
+
+    expect((await a.sync.sync()).peers).toBe(1)
+    expect(a.state.quickMemo).toBe('옛 버전에서 쓴 글')
+    expect(hub.devices()).toEqual({ [a.id]: { seenAt: NOW } })
+
+    expect((await b.sync.sync()).peers).toBe(2)
+    expect((await a.sync.sync()).peers).toBe(2)
+    const puts = hub.puts
+    await b.sync.sync()
+    await a.sync.sync()
+    expect(hub.puts).toBe(puts)
+    expect(hub.state().quickMemo).toBe('옛 버전에서 쓴 글')
+  })
+
+  it('0.4.0 에서 저장한 기록으로 이어 갈 때는 304 로 끝내지 않고 받아서 다른 기기의 항목을 지우지 않는다', async () => {
+    const hub = fakeGitHub()
+    const a = device(hub)
+    await a.sync.connect('good-token')
+    // 0.4.0 의 기록에는 devices 가 없다. 그때 받은 파일(sha · ETag)은 지금 저장소의 것과 같다
+    const old = JSON.stringify({
+      token: 'good-token',
+      base: a.state,
+      sha: hub.file!.sha,
+      etag: `"etag-${hub.file!.sha}"`,
+      syncedAt: T1,
+    })
+    const b = device(hub, {}, old)
+    expect(b.sync.status()).toMatchObject({ connected: true, peers: null })
+
+    expect((await b.sync.sync()).peers).toBe(2)
+    expect(hub.notModified).toBe(0)
+    expect(hub.devices()).toEqual({ [a.id]: { seenAt: NOW }, [b.id]: { seenAt: NOW } })
+  })
+
+  it('앱을 다시 열면 저장해 둔 기기 목록으로 바로 수를 알려 준다', async () => {
+    const { hub, a } = await pair()
+    const reopened = device(hub, a.state, a.saved, a.id)
+    expect(reopened.sync.status().peers).toBe(2)
+  })
+
+  it('연결을 끊으면 저장소의 기기 목록에서 이 기기만 빠지고 나머지 글은 그대로다', async () => {
+    const { hub, a, b } = await pair()
+    a.set({ checks: { x: T1 } })
+    await a.sync.sync()
+    // 이 버전이 모르는 값이 들어 있어도 지우지 않는다
+    hub.edit((file) => {
+      file.later = { kept: true }
+      ;(file.state as Record<string, unknown>).later = ['kept']
+    })
+
+    const leaving = a.sync.disconnect()
+    a.state = defaultState()
+    await leaving
+
+    const file = JSON.parse(hub.file!.text) as Record<string, unknown>
+    expect(file.devices).toEqual({ [b.id]: { seenAt: NOW } })
+    expect(file.later).toEqual({ kept: true })
+    expect((file.state as Record<string, unknown>).later).toEqual(['kept'])
+    expect(hub.state().checks).toEqual({ x: T1 })
+
+    expect((await b.sync.sync()).peers).toBe(1)
+    expect(b.state.checks).toEqual({ x: T1 })
+  })
+
+  it('끊을 때 다른 기기가 먼저 올려 409 가 나면 다시 받아서 뺀다', async () => {
+    const { hub, a, b } = await pair()
+    hub.beforePut = async () => {
+      b.set({ checks: { y: T2 } })
+      await b.sync.sync()
+    }
+    await a.sync.disconnect()
+    expect(Object.keys(hub.devices()!)).toEqual([b.id])
+    expect(hub.state().checks).toEqual({ y: T2 })
+  })
+
+  it('끊을 때 인터넷이 없거나 토큰이 막혔어도 이 기기의 연결은 끊긴다', async () => {
+    const { hub, a } = await pair()
+    hub.offline = true
+    await expect(a.sync.disconnect()).resolves.toBeUndefined()
+    expect(a.sync.status()).toMatchObject({ connected: false, error: null, peers: null })
+
+    hub.offline = false
+    const { hub: hub2, a: a2 } = await pair()
+    hub2.token = 'rotated'
+    await expect(a2.sync.disconnect()).resolves.toBeUndefined()
+    expect(hub2.devices()).toHaveProperty(a2.id)
+  })
+
+  it('끊자마자 다시 연결하면 방금 적은 항목을 빼지 않는다', async () => {
+    const { hub, a } = await pair()
+    const leaving = a.sync.disconnect()
+    const status = await a.sync.connect('good-token')
+    await leaving
+    expect(status).toMatchObject({ connected: true, error: null, peers: 2 })
+    expect(hub.devices()).toHaveProperty(a.id)
+  })
+
+  it('연결하지 않은 기기에서 끊기를 불러도 아무것도 보내지 않는다', async () => {
+    const hub = fakeGitHub()
+    const a = device(hub)
+    await a.sync.disconnect()
+    expect(hub.gets).toBe(0)
   })
 })
