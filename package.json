@@ -1,11 +1,12 @@
 {
   "name": "parenting-tycoon",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "check:sw": "node scripts/check-sw.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",

@@ -1,23 +1,50 @@
-import { Download, RotateCcw, SquarePlus, Trash2, Upload } from 'lucide-react'
+import { Download, RefreshCw, RotateCcw, SquarePlus, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { backupFileName, exportJson, parseBackup, saveBackupFile } from '../lib/backup'
 import { DEFAULT_BIRTH, formatFull, isValidYmd } from '../lib/date'
 import { hasSaveFailed, replaceState, resetAll, restoreHidden, setProfile } from '../lib/store'
+import { applyUpdate, checkForUpdate, type UpdateCheck } from '../lib/sw'
 import type { AppState } from '../lib/types'
 import { Field, SectionTitle } from './ui'
 
 interface Props {
   state: AppState
   standalone: boolean
+  /** 새 버전이 받아져 새로 읽기만 남았는지 */
+  updateReady: boolean
   onOpenInstall: () => void
+}
+
+const CHECK_TEXT: Record<UpdateCheck, Notice> = {
+  found: { tone: 'ok', text: '새 버전을 받고 있어요. 잠시 뒤 알림이 떠요.' },
+  latest: { tone: 'ok', text: '지금 쓰는 버전이 최신이에요.' },
+  offline: { tone: 'bad', text: '인터넷에 연결되어 있지 않아 확인하지 못했어요.' },
+  unavailable: { tone: 'bad', text: '이 화면에서는 새 버전을 확인할 수 없어요.' },
 }
 
 type Notice = { tone: 'ok' | 'bad'; text: string }
 
-export function SettingsView({ state, standalone, onOpenInstall }: Props) {
+export function SettingsView({ state, standalone, updateReady, onOpenInstall }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [checking, setChecking] = useState(false)
+
+  // 설정을 열 때 새 버전을 한 번 확인한다. 있으면 알림이 뜬다
+  useEffect(() => {
+    void checkForUpdate()
+  }, [])
+
+  async function checkUpdate() {
+    if (updateReady) {
+      applyUpdate()
+      return
+    }
+    setChecking(true)
+    const result = await checkForUpdate()
+    setChecking(false)
+    setNotice(CHECK_TEXT[result])
+  }
 
   useEffect(() => {
     if (!confirmReset) return
@@ -132,6 +159,18 @@ export function SettingsView({ state, standalone, onOpenInstall }: Props) {
       <div className="mt-7">
         <SectionTitle>앱</SectionTitle>
         <section className="card divide-y divide-line">
+          <button
+            type="button"
+            className="flex min-h-[56px] w-full items-center gap-3 px-4 text-left"
+            disabled={checking}
+            onClick={() => void checkUpdate()}
+          >
+            <RefreshCw size={19} className="flex-none text-sage-deep" />
+            <span className="flex-1 text-[15px] font-semibold">{updateReady ? '새 버전이 있어요' : '새 버전 확인'}</span>
+            <span className={`text-[13px] ${updateReady ? 'font-bold text-sage-deep' : 'text-ink-3'}`}>
+              {updateReady ? '업데이트' : checking ? '확인 중' : '확인'}
+            </span>
+          </button>
           <button type="button" className="flex min-h-[56px] w-full items-center gap-3 px-4 text-left" onClick={onOpenInstall}>
             <SquarePlus size={19} className="flex-none text-sage-deep" />
             <span className="flex-1 text-[15px] font-semibold">홈 화면에 추가하는 방법</span>

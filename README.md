@@ -42,6 +42,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
+npm run check:sw
 ```
 
 ## 아이폰에 설치
@@ -56,6 +57,8 @@ Safari에서 쓰던 내용과 홈 화면 앱의 내용은 따로 저장됩니다
 ## 배포
 
 main 브랜치에 push하면 GitHub Actions(`.github/workflows/deploy.yml`)가 lint, 시험, 빌드를 거쳐 GitHub Pages에 올립니다.
+
+이미 설치한 기기는 앱을 열거나 화면으로 돌아올 때, 그리고 켜 둔 동안 한 시간마다 새 버전을 확인합니다. 새 버전을 받으면 화면 아래에 "새 버전이 있어요" 알림이 뜨고 업데이트를 누르면 바뀝니다. 설정의 새 버전 확인으로 바로 확인할 수도 있습니다. 이렇게 되려면 빌드된 `sw.js`에 `skipWaiting`과 `clientsClaim`이 있어야 하고, 배포 때 `npm run check:sw`가 이를 검사합니다.
 
 ## 구성
 

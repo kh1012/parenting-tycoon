@@ -28,6 +28,8 @@ jobs:
       - run: npm test
       - name: 정적 빌드
         run: BASE_PATH="/${GITHUB_REPOSITORY#*/}/" npm run build
+      - name: 서비스 워커 확인
+        run: npm run check:sw
       - name: 404 페이지와 .nojekyll
         run: |
           cp dist/index.html dist/404.html

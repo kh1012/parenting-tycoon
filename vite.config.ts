@@ -59,6 +59,10 @@ export default defineConfig({
         // 스플래시 그림은 홈 화면에 추가할 때 iOS 가 한 번 받으므로 미리 캐시하지 않는다
         globIgnores: ['**/apple-splash-*'],
         cleanupOutdatedCaches: true,
+        // injectRegister 가 false 면 플러그인이 autoUpdate 여도 이 둘을 켜 주지 않는다.
+        // 빠지면 새 서비스 워커가 설치만 되고 대기해서 이미 설치한 기기가 옛 버전에 머문다(scripts/check-sw.mjs 가 확인)
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
   ],

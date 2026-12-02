@@ -213,6 +213,39 @@ button {
   box-shadow: var(--fab-shadow);
 }
 
+/* 새 버전 알림: 할 일 추가 단추와 같은 줄. 글자와 바탕을 뒤집어 두 테마 모두에서 눈에 띈다 */
+.update-toast {
+  position: fixed;
+  left: max(16px, calc((100vw - var(--shell-w)) / 2 + 16px));
+  right: max(16px, calc((100vw - var(--shell-w)) / 2 + 16px));
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px);
+  z-index: 25;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 10px 0 18px;
+  border-radius: 18px;
+  background: var(--color-ink);
+  color: var(--color-ivory);
+  box-shadow: var(--fab-shadow);
+  animation: slide-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.update-toast[data-fab='true'] {
+  right: max(88px, calc((100vw - var(--shell-w)) / 2 + 88px));
+}
+.update-toast-btn {
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 700;
+  background: var(--color-ivory);
+  color: var(--color-ink);
+}
+
 .no-scrollbar {
   scrollbar-width: none;
 }

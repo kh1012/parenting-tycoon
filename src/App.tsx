@@ -6,9 +6,11 @@ import { ResidenceView } from './components/ResidenceView'
 import { SettingsView } from './components/SettingsView'
 import { type Tab, TabBar } from './components/TabBar'
 import { TodoView } from './components/TodoView'
+import { UpdateToast } from './components/UpdateToast'
 import { ageInfo, todayYmd } from './lib/date'
 import { isStandalone } from './lib/platform'
 import { dismissInstall, useAppState } from './lib/store'
+import { useUpdateReady } from './lib/sw'
 import type { Contact } from './lib/types'
 
 export default function App() {
@@ -18,6 +20,7 @@ export default function App() {
   const [standalone] = useState(() => isStandalone())
   const [editingContact, setEditingContact] = useState<Contact | null>(null)
   const [installOpen, setInstallOpen] = useState(false)
+  const updateReady = useUpdateReady()
 
   // 앱을 다시 열었을 때 날짜가 바뀌었으면 D-Day 와 기한을 새로 계산한다
   useEffect(() => {
@@ -71,10 +74,16 @@ export default function App() {
         {tab === 'contacts' ? <ContactsView state={state} onEditContact={setEditingContact} /> : null}
         {tab === 'residence' ? <ResidenceView state={state} /> : null}
         {tab === 'settings' ? (
-          <SettingsView state={state} standalone={standalone} onOpenInstall={() => setInstallOpen(true)} />
+          <SettingsView
+            state={state}
+            standalone={standalone}
+            updateReady={updateReady}
+            onOpenInstall={() => setInstallOpen(true)}
+          />
         ) : null}
       </main>
 
+      {updateReady ? <UpdateToast withFab={tab === 'todo'} /> : null}
       <TabBar tab={tab} onChange={changeTab} />
 
       {editingContact ? (
