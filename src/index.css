@@ -1,5 +1,18 @@
 @import 'tailwindcss';
 
+/* 다크 테마가 걸리는 조건: 설정에서 다크를 골랐거나, 고른 것이 없고 OS 가 다크일 때.
+   Tailwind 의 dark: 도 같은 조건을 따른다 */
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:not([data-theme='light'], [data-theme='light'] *)) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --color-ivory: #faf9f6;
   --color-paper: #ffffff;
@@ -57,10 +70,18 @@
   --tone-rose-ink: #a04e67;
 }
 
-/* 다크 테마: OS 설정(prefers-color-scheme)을 따른다. 위 @theme · :root 의 색을 같은 이름으로 덮어쓴다.
+/* 설정에서 고른 테마(src/lib/theme.ts 가 html 에 data-theme 을 건다). 없으면 OS 설정을 따른다 */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* 다크 테마: 위 @theme · :root 의 색을 같은 이름으로 덮어쓴다(걸리는 조건은 맨 위 @custom-variant dark).
    색 토큰을 더하면 여기에도 값을 넣는다(tests/theme.test.ts 가 빠진 것을 잡는다) */
-@media (prefers-color-scheme: dark) {
-  :root {
+:root {
+  @variant dark {
     --color-ivory: #151816;
     --color-paper: #1e2220;
     --color-raised: #3d4540;

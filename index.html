@@ -9,6 +9,19 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#FAF9F6" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#151816" media="(prefers-color-scheme: dark)" />
+    <script>
+      // 설정에서 고른 테마를 첫 화면이 그려지기 전에 건다. 고른 것이 없으면 OS 설정을 따른다(src/lib/theme.ts 와 같은 키 · 색)
+      try {
+        var theme = localStorage.getItem('parenting-tycoon:theme')
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.setAttribute('data-theme', theme)
+          var color = theme === 'dark' ? '#151816' : '#FAF9F6'
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+            meta.content = color
+          })
+        }
+      } catch (error) {}
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />

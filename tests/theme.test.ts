@@ -27,8 +27,9 @@ function vars(block: string): Map<string, string> {
 }
 
 const themeBlock = vars(blockAfter(css, '@theme'))
+// 첫 :root 블록이 라이트 값이다
 const rootBlock = vars(blockAfter(css, ':root {'))
-const darkBlock = vars(blockAfter(css, '@media (prefers-color-scheme: dark)'))
+const darkBlock = vars(blockAfter(css, '@variant dark'))
 
 const light = new Map([...themeBlock, ...rootBlock])
 const dark = new Map([...light, ...darkBlock])
@@ -82,6 +83,14 @@ const TEXT_PAIRS: [string, string][] = [
 ]
 
 describe('다크 테마 색', () => {
+  it('다크는 설정에서 고른 때와 OS 를 따르는 때 둘 다에 걸린다', () => {
+    const variant = blockAfter(css, '@custom-variant dark')
+    expect(variant).toContain("[data-theme='dark']")
+    expect(variant).toContain('@media (prefers-color-scheme: dark)')
+    expect(variant).toContain(":not([data-theme='light']")
+    expect(variant.match(/@slot/g)?.length).toBe(2)
+  })
+
   it('색 토큰마다 다크 값이 있다', () => {
     const colorNames = [...light.keys()].filter(
       (name) => name.startsWith('--color-') || name.startsWith('--tone-') || name.startsWith('--hero-'),

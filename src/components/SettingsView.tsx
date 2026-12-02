@@ -1,9 +1,10 @@
-import { Download, RefreshCw, RotateCcw, SquarePlus, Trash2, Upload } from 'lucide-react'
+import { Download, Moon, RefreshCw, RotateCcw, Smartphone, SquarePlus, Sun, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { backupFileName, exportJson, parseBackup, saveBackupFile } from '../lib/backup'
 import { DEFAULT_BIRTH, formatFull, isValidYmd } from '../lib/date'
 import { hasSaveFailed, replaceState, resetAll, restoreHidden, setProfile } from '../lib/store'
 import { applyUpdate, checkForUpdate, type UpdateCheck } from '../lib/sw'
+import { setTheme, type ThemeChoice, useTheme } from '../lib/theme'
 import type { AppState } from '../lib/types'
 import { Field, SectionTitle } from './ui'
 
@@ -24,11 +25,18 @@ const CHECK_TEXT: Record<UpdateCheck, Notice> = {
 
 type Notice = { tone: 'ok' | 'bad'; text: string }
 
+const THEMES: { id: ThemeChoice; label: string; icon: typeof Sun }[] = [
+  { id: 'system', label: '시스템', icon: Smartphone },
+  { id: 'light', label: '라이트', icon: Sun },
+  { id: 'dark', label: '다크', icon: Moon },
+]
+
 export function SettingsView({ state, standalone, updateReady, onOpenInstall }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const [checking, setChecking] = useState(false)
+  const theme = useTheme()
 
   // 설정을 열 때 새 버전을 한 번 확인한다. 있으면 알림이 뜬다
   useEffect(() => {
@@ -113,6 +121,36 @@ export function SettingsView({ state, standalone, updateReady, onOpenInstall }: 
           </button>
         ) : null}
       </section>
+
+      <div className="mt-7">
+        <SectionTitle>화면 테마</SectionTitle>
+        <section className="card p-4">
+          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-sand p-1.5" role="radiogroup" aria-label="화면 테마">
+            {THEMES.map((item) => {
+              const active = theme === item.id
+              const Icon = item.icon
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setTheme(item.id)}
+                  className={`flex h-11 items-center justify-center gap-1.5 rounded-xl text-[15px] font-bold transition-colors ${
+                    active ? 'bg-raised text-ink shadow-sm' : 'text-ink-3'
+                  }`}
+                >
+                  <Icon size={16} />
+                  {item.label}
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-2.5 text-[12.5px] leading-snug text-ink-3">
+            시스템은 기기의 화면 모드(라이트, 다크) 설정을 따라요. 이 기기에만 적용돼요.
+          </p>
+        </section>
+      </div>
 
       <div className="mt-7">
         <SectionTitle>백업</SectionTitle>
