@@ -36,7 +36,7 @@ function mergeEntries<T>(base: Map<string, T>, mine: Map<string, T>, theirs: Map
 
 /**
  * 마지막으로 맞춘 상태(base) 뒤에 이 기기(mine)와 저장소(theirs)가 각각 바꾼 항목을 모두 적용한다.
- * 항목 단위는 체크 하나, 메모 하나, 직접 더한 할 일 하나, 연락처 하나, 프로필 · 전입지 값 하나다.
+ * 항목 단위는 체크 하나, 메모 하나, 직접 더한 할 일 하나, 연락처 하나, 용품 하나, 프로필 · 전입지 값 하나다.
  * 시각을 비교하지 않으므로 두 기기의 시계가 달라도 결과가 같다.
  */
 export function merge(base: AppState, mine: AppState, theirs: AppState, prefer: Prefer): AppState {
@@ -57,7 +57,7 @@ export function merge(base: AppState, mine: AppState, theirs: AppState, prefer: 
     return [...mergeEntries(map(base), map(mine), map(theirs), prefer).keys()]
   }
 
-  // normalize 가 기본 연락처 넷을 채우고 순서를 맞춘다
+  // normalize 가 기본 연락처 넷을 채우고 연락처 · 용품의 순서를 맞춘다
   return normalize({
     v: 1,
     profile: {
@@ -70,6 +70,7 @@ export function merge(base: AppState, mine: AppState, theirs: AppState, prefer: 
     edits: record((s) => s.edits),
     hidden: ids((s) => s.hidden),
     contacts: list((s) => s.contacts),
+    goods: list((s) => s.goods),
     quickMemo: value((s) => s.quickMemo),
     residence: {
       choice: value((s) => s.residence.choice),

@@ -1,6 +1,6 @@
 import { applyUpdate } from '../lib/sw'
 
-/** 새 버전이 받아졌을 때 화면 아래에 뜨는 알림. withFab 이면 할 일 추가 단추 자리를 비운다 */
+/** 새 버전이 받아졌을 때 화면 아래에 뜨는 알림. withFab 이면 추가 단추(할 일 · 용품) 자리를 비운다 */
 export function UpdateToast({ withFab }: { withFab: boolean }) {
   return (
     <div className="update-toast" data-fab={withFab} role="status">

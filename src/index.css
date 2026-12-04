@@ -223,7 +223,7 @@ button {
   margin: 0 auto;
   height: var(--tabbar-h);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
 }
 
 .fab {
@@ -356,6 +356,12 @@ select.field {
   background-image: var(--chevron);
   background-repeat: no-repeat;
   background-position: right 12px center;
+}
+/* 가격 입력 칸: 숫자를 오른쪽에 붙이고, 그 오른쪽 "원" 글자 자리를 비운다 */
+.field-won {
+  padding-right: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .btn {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ContactEditor } from './components/ContactEditor'
 import { ContactsView } from './components/ContactsView'
+import { GoodsView } from './components/GoodsView'
 import { InstallBanner, InstallSheet } from './components/InstallGuide'
 import { ResidenceView } from './components/ResidenceView'
 import { SettingsView } from './components/SettingsView'
@@ -71,6 +72,7 @@ export default function App() {
             />
           </>
         ) : null}
+        {tab === 'goods' ? <GoodsView state={state} /> : null}
         {tab === 'contacts' ? <ContactsView state={state} onEditContact={setEditingContact} /> : null}
         {tab === 'residence' ? <ResidenceView state={state} /> : null}
         {tab === 'settings' ? (
@@ -83,7 +85,7 @@ export default function App() {
         ) : null}
       </main>
 
-      {updateReady ? <UpdateToast withFab={tab === 'todo'} /> : null}
+      {updateReady ? <UpdateToast withFab={tab === 'todo' || tab === 'goods'} /> : null}
       <TabBar tab={tab} onChange={changeTab} />
 
       {editingContact ? (

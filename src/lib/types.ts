@@ -73,6 +73,21 @@ export interface Contact {
   memo: string
 }
 
+/** 육아용품 한 가지(살 것 · 산 것) */
+export interface GoodsItem {
+  id: string
+  /** 분류 이름(식사, 수면 …). 사용자가 새로 만들 수 있다 */
+  group: string
+  name: string
+  /** 브랜드, 산 곳, 받은 사람 같은 메모 */
+  note: string
+  /** 가격(원). 아직 넣지 않았으면 null. 0 은 넣은 값이다(받은 것 등) */
+  price: number | null
+  /** 구매했다고 표시한 시각(ISO). 아직 사지 않았으면 null */
+  boughtAt: string | null
+  createdAt: string
+}
+
 export type ResidenceChoice = 'undecided' | 'bundang' | 'seoul'
 
 export interface AppState {
@@ -93,6 +108,7 @@ export interface AppState {
   /** 사용자가 지운 기본 항목 id */
   hidden: string[]
   contacts: Contact[]
+  goods: GoodsItem[]
   quickMemo: string
   residence: {
     choice: ResidenceChoice

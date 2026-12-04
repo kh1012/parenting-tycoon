@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultState } from './store'
 import { createSync, type Devices } from './sync'
-import type { AppState } from './types'
+import type { AppState, GoodsItem } from './types'
 
 const REPO = 'someone/app-data'
 const FILE_URL = `https://api.github.com/repos/${REPO}/contents/state.json`
@@ -41,7 +41,7 @@ function fakeGitHub(token = 'good-token') {
       hub.file = { text, sha: `sha-${hub.seq}` }
     },
     state(): AppState & { installDismissed?: boolean } {
-      return (JSON.parse(hub.file?.text ?? '{}') as { state: AppState }).state
+      return (JSON.parse(hub.file?.text ?? '{}') as { data: AppState }).data
     },
     /** 저장소 파일에 적힌 기기 목록. 없으면 undefined */
     devices(): Devices | undefined {
@@ -161,8 +161,10 @@ describe('처음 연결', () => {
     const a = device(hub, { installDismissed: true })
     await a.sync.connect('good-token')
     const file = JSON.parse(hub.file!.text) as Record<string, unknown>
-    expect(file).toMatchObject({ app: 'parenting-tycoon', version: 1 })
-    expect('installDismissed' in (file.state as object)).toBe(false)
+    // 0.5.0 까지의 앱은 state 키가 없는 파일을 읽지 않는다(용품을 뺀 채 다시 올리지 못한다)
+    expect(file).toMatchObject({ app: 'parenting-tycoon', version: 2 })
+    expect('state' in file).toBe(false)
+    expect('installDismissed' in (file.data as object)).toBe(false)
     expect(hub.file!.text).not.toContain('good-token')
   })
 
@@ -448,10 +450,10 @@ describe('연결 인원', () => {
     expect((await a.sync.sync()).peers).toBe(2)
   })
 
-  it('기기 목록은 백업 파일 구조의 state 밖에 두고 앱 내용에는 섞지 않는다', async () => {
+  it('기기 목록은 백업 파일 구조의 data 밖에 두고 앱 내용에는 섞지 않는다', async () => {
     const { hub, a } = await pair()
-    const file = JSON.parse(hub.file!.text) as { state: Record<string, unknown> }
-    expect('devices' in file.state).toBe(false)
+    const file = JSON.parse(hub.file!.text) as { data: Record<string, unknown> }
+    expect('devices' in file.data).toBe(false)
     expect(JSON.stringify(a.state)).not.toContain(a.id)
   })
 
@@ -547,7 +549,7 @@ describe('연결 인원', () => {
     // 0.4.0 은 state 가 바뀔 때만 올리고, 올릴 때 devices 를 넣지 않는다
     hub.edit((file) => {
       delete file.devices
-      ;(file.state as AppState).quickMemo = '옛 버전에서 쓴 글'
+      ;(file.data as AppState).quickMemo = '옛 버전에서 쓴 글'
     })
     expect(hub.devices()).toBeUndefined()
 
@@ -597,7 +599,7 @@ describe('연결 인원', () => {
     // 이 버전이 모르는 값이 들어 있어도 지우지 않는다
     hub.edit((file) => {
       file.later = { kept: true }
-      ;(file.state as Record<string, unknown>).later = ['kept']
+      ;(file.data as Record<string, unknown>).later = ['kept']
     })
 
     const leaving = a.sync.disconnect()
@@ -607,7 +609,7 @@ describe('연결 인원', () => {
     const file = JSON.parse(hub.file!.text) as Record<string, unknown>
     expect(file.devices).toEqual({ [b.id]: { seenAt: NOW } })
     expect(file.later).toEqual({ kept: true })
-    expect((file.state as Record<string, unknown>).later).toEqual(['kept'])
+    expect((file.data as Record<string, unknown>).later).toEqual(['kept'])
     expect(hub.state().checks).toEqual({ x: T1 })
 
     expect((await b.sync.sync()).peers).toBe(1)
@@ -652,5 +654,128 @@ describe('연결 인원', () => {
     const a = device(hub)
     await a.sync.disconnect()
     expect(hub.gets).toBe(0)
+  })
+})
+
+/** 0.5.0 까지의 앱이 올리던 형식으로 바꾼다: version 1, 내용은 state 키, 용품 없음 */
+function toV1(file: Record<string, unknown>): void {
+  const state = { ...(file.data as Record<string, unknown>) }
+  delete state.goods
+  delete file.data
+  file.version = 1
+  file.state = state
+}
+
+function goods(id: string, patch: Partial<GoodsItem> = {}): GoodsItem {
+  return { id, group: '식사', name: id, note: '', price: null, boughtAt: null, createdAt: T1, ...patch }
+}
+
+describe('용품과 옛 형식 파일', () => {
+  it('한 기기에서 더한 용품, 넣은 가격, 구매 표시가 다른 기기에 보인다', async () => {
+    const hub = fakeGitHub()
+    const a = device(hub)
+    const b = device(hub)
+    await a.sync.connect('good-token')
+    await b.sync.connect('good-token')
+
+    a.set({ goods: [goods('g-1'), goods('g-2', { createdAt: T2 })] })
+    await a.sync.sync()
+    await b.sync.sync()
+    expect(b.state.goods.map((item) => item.id)).toEqual(['g-1', 'g-2'])
+
+    b.set({ goods: [goods('g-1', { price: 0 }), goods('g-2', { createdAt: T2, boughtAt: T2 })] })
+    a.set({ goods: [...a.state.goods, goods('g-3', { createdAt: at(HOUR), price: 38_000 })] })
+    await b.sync.sync()
+    await a.sync.sync()
+    await b.sync.sync()
+    const expected = [goods('g-1', { price: 0 }), goods('g-2', { createdAt: T2, boughtAt: T2 }), goods('g-3', { createdAt: at(HOUR), price: 38_000 })]
+    expect(a.state.goods).toEqual(expected)
+    expect(b.state.goods).toEqual(expected)
+    expect(hub.state().goods).toEqual(expected)
+  })
+
+  it('옛 형식 파일을 받으면 내용을 그대로 읽고 새 형식으로 한 번 다시 올린다', async () => {
+    const hub = fakeGitHub()
+    const old = device(hub, { checks: { x: T1 }, quickMemo: '옛 버전에서 쓴 글' })
+    await old.sync.connect('good-token')
+    hub.edit(toV1)
+    expect(JSON.parse(hub.file!.text)).toMatchObject({ version: 1 })
+
+    const a = device(hub)
+    expect(await a.sync.connect('good-token')).toMatchObject({ connected: true, error: null })
+    expect(a.state.checks).toEqual({ x: T1 })
+    expect(a.state.quickMemo).toBe('옛 버전에서 쓴 글')
+    const file = JSON.parse(hub.file!.text) as Record<string, unknown>
+    expect(file).toMatchObject({ version: 2 })
+    expect('state' in file).toBe(false)
+    expect(hub.state().goods).toEqual([])
+
+    const puts = hub.puts
+    await a.sync.sync()
+    expect(hub.puts).toBe(puts)
+  })
+
+  it('옛 형식 파일로 되돌아가 있어도 이 기기의 용품은 지워지지 않고 다시 올라간다', async () => {
+    const hub = fakeGitHub()
+    const a = device(hub, { goods: [goods('g-1', { price: 12_900 })] })
+    await a.sync.connect('good-token')
+    hub.edit((file) => {
+      toV1(file)
+      ;(file.state as AppState).quickMemo = '옛 파일의 글'
+    })
+
+    await a.sync.sync()
+    expect(a.state.goods).toEqual([goods('g-1', { price: 12_900 })])
+    expect(a.state.quickMemo).toBe('옛 파일의 글')
+    expect(JSON.parse(hub.file!.text)).toMatchObject({ version: 2 })
+    expect(hub.state().goods).toEqual([goods('g-1', { price: 12_900 })])
+  })
+
+  it('0.5.0 에서 연결해 둔 기기가 업데이트한 뒤 처음 맞추면 용품을 받고, 먼저 올린 기기의 용품은 남는다', async () => {
+    const hub = fakeGitHub()
+    // 0.5.0 때: 기기 b 가 연결해 옛 형식 파일을 올려 둔 상태. b 에 저장된 기록에는 용품이 없다
+    const before = device(hub, { checks: { x: T1 } }, null, 'dev-b')
+    await before.sync.connect('good-token')
+    hub.edit(toV1)
+    const record = JSON.parse(before.saved!) as { base: Record<string, unknown>; sha: string; etag: string | null }
+    delete record.base.goods
+    record.sha = hub.file!.sha
+    record.etag = `"etag-${hub.file!.sha}"`
+    const stateB = { ...before.state } as Partial<AppState>
+    delete stateB.goods
+
+    // 기기 a 가 먼저 업데이트해 용품을 올린다
+    const a = device(hub, { goods: [goods('g-1', { price: 680_000, boughtAt: T2 })] })
+    await a.sync.connect('good-token')
+    expect(hub.state().goods).toHaveLength(1)
+
+    // 기기 b 가 업데이트한다. 저장된 상태와 기록은 0.5.0 이 쓴 그대로다
+    const b = device(hub, stateB, JSON.stringify(record), 'dev-b')
+    expect(await b.sync.sync()).toMatchObject({ connected: true, error: null })
+    expect(b.state.goods).toEqual([goods('g-1', { price: 680_000, boughtAt: T2 })])
+    expect(b.state.checks).toEqual({ x: T1 })
+
+    await a.sync.sync()
+    expect(a.state.goods).toEqual([goods('g-1', { price: 680_000, boughtAt: T2 })])
+    expect(hub.state().goods).toEqual([goods('g-1', { price: 680_000, boughtAt: T2 })])
+  })
+
+  it('저장소 파일이 이 앱보다 새 형식이면 outdated 오류로 끝나고 덮어쓰지 않는다', async () => {
+    const hub = fakeGitHub()
+    const a = device(hub)
+    await a.sync.connect('good-token')
+    hub.edit((file) => {
+      file.version = 3
+    })
+    const text = hub.file!.text
+    a.set({ checks: { x: T1 } })
+
+    expect(await a.sync.sync()).toMatchObject({ connected: true, error: 'outdated' })
+    expect(hub.file!.text).toBe(text)
+    expect(a.state.checks).toEqual({ x: T1 })
+
+    const fresh = device(hub)
+    expect(await fresh.sync.connect('good-token')).toMatchObject({ connected: false, error: 'outdated' })
+    expect(hub.file!.text).toBe(text)
   })
 })

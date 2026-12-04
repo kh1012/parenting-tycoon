@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CATEGORY_IDS } from '../data/categories'
 import { CHECKPOINTS, COMPARE_ROWS } from '../data/residence'
 import { SEED_TODOS } from '../data/seed'
-import { exportJson, parseBackup } from './backup'
+import { NewerFileError, exportJson, parseBackup, readFile } from './backup'
 import { MONTH_COUNT } from './date'
 import { defaultState, normalize } from './store'
 import { buildTodos, monthProgress, nextDue, progressOf } from './todos'
@@ -89,7 +89,24 @@ describe('백업', () => {
   it('다른 파일은 거절한다', () => {
     expect(() => parseBackup('not json')).toThrow()
     expect(() => parseBackup('{"app":"other","state":{}}')).toThrow()
+    expect(() => parseBackup('{"app":"other","version":2,"data":{}}')).toThrow()
+    expect(() => parseBackup('{"app":"parenting-tycoon","version":2,"state":{}}')).toThrow()
     expect(() => parseBackup('[]')).toThrow()
+  })
+
+  it('0.5.0 까지 내보낸 백업(version 1, state 키)도 읽고, 용품이 없는 파일인 것을 알려 준다', () => {
+    const old = JSON.stringify({ app: 'parenting-tycoon', version: 1, state: { profile: { name: '튼튼이' }, checks: { a: 'x' } } })
+    const read = readFile(old)
+    expect(read.state.profile.name).toBe('튼튼이')
+    expect(read.state.checks).toEqual({ a: 'x' })
+    expect(read.state.goods).toEqual([])
+    expect(read.hasGoods).toBe(false)
+    // version 이 적히지 않은 파일은 1 로 읽는다
+    expect(readFile('{"app":"parenting-tycoon","state":{}}').hasGoods).toBe(false)
+  })
+
+  it('이 앱보다 새 형식의 파일은 읽지 않는다', () => {
+    expect(() => readFile('{"app":"parenting-tycoon","version":3,"data":{}}')).toThrow(NewerFileError)
   })
 
   it('모르는 값은 버리고 빠진 값은 기본값으로 채운다', () => {

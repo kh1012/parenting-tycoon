@@ -1,7 +1,7 @@
 import { Download, Moon, RefreshCw, RotateCcw, Smartphone, SquarePlus, Sun, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { disconnectSync, useSyncStatus } from '../lib/autosync'
-import { backupFileName, exportJson, parseBackup, saveBackupFile } from '../lib/backup'
+import { backupFileName, exportJson, readFile, saveBackupFile } from '../lib/backup'
 import { DEFAULT_BIRTH, formatFull, isValidYmd } from '../lib/date'
 import { hasSaveFailed, replaceState, resetAll, restoreHidden, setProfile } from '../lib/store'
 import { applyUpdate, checkForUpdate, type UpdateCheck } from '../lib/sw'
@@ -74,7 +74,9 @@ export function SettingsView({ state, standalone, updateReady, onOpenInstall }: 
 
   async function importBackup(file: File) {
     try {
-      const next = parseBackup(await file.text())
+      const read = readFile(await file.text())
+      // 0.5.0 까지 내보낸 백업에는 용품이 없다. 그런 백업을 불러와도 지금 용품은 남긴다
+      const next = read.hasGoods ? read.state : { ...read.state, goods: state.goods }
       replaceState(next)
       setNotice({ tone: 'ok', text: `백업을 불러왔어요. 출산일 ${formatFull(next.profile.birthDate)} 기준으로 바뀌었어요.` })
     } catch (error) {

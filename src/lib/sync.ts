@@ -1,4 +1,4 @@
-import { APP_ID, parseBackup } from './backup'
+import { APP_ID, FILE_VERSION, NewerFileError, readFile } from './backup'
 import { merge, sameShared } from './merge'
 import { defaultState, normalize } from './store'
 import type { AppState } from './types'
@@ -7,9 +7,10 @@ import type { AppState } from './types'
  * auth: 토큰이 틀렸거나 만료됐거나 쓰기 권한이 없다
  * repo: 토큰이 데이터 저장소를 볼 수 없다
  * offline: 인터넷에 닿지 않았다
+ * outdated: 저장소 파일이 이 앱보다 새 버전의 형식이다. 앱을 업데이트해야 한다
  * unknown: 그 밖(저장소 파일이 이 앱의 것이 아님, GitHub 오류 등)
  */
-export type SyncError = 'auth' | 'repo' | 'offline' | 'unknown'
+export type SyncError = 'auth' | 'repo' | 'offline' | 'outdated' | 'unknown'
 
 export interface SyncStatus {
   /** 토큰이 들어가 있는지 */
@@ -60,7 +61,8 @@ interface Saved {
 }
 
 type Remote =
-  | { kind: 'file'; state: AppState; devices: Devices; sha: string; etag: string | null }
+  /** legacy: 용품이 없는 옛 형식(0.5.0 까지가 올린 파일) */
+  | { kind: 'file'; state: AppState; legacy: boolean; devices: Devices; sha: string; etag: string | null }
   | { kind: 'unchanged' }
   | { kind: 'missing' }
 
@@ -99,7 +101,7 @@ function fromBase64(base64: string): string {
 function encodeFile(state: AppState, devices: Devices, now: Date): string {
   const shared: Partial<AppState> = { ...state }
   delete shared.installDismissed
-  return `${JSON.stringify({ app: APP_ID, version: 1, updatedAt: now.toISOString(), state: shared, devices }, null, 2)}\n`
+  return `${JSON.stringify({ app: APP_ID, version: FILE_VERSION, updatedAt: now.toISOString(), data: shared, devices }, null, 2)}\n`
 }
 
 function text(value: unknown): string | null {
@@ -232,12 +234,12 @@ export function createSync(deps: SyncDeps) {
     if (typeof body.content !== 'string' || typeof body.sha !== 'string') throw new SyncFailure('unknown')
     try {
       const file = fromBase64(body.content)
-      const state = parseBackup(file)
+      const read = readFile(file)
       const devices = readDevices((JSON.parse(file) as { devices?: unknown }).devices)
-      return { kind: 'file', state, devices, sha: body.sha, etag: response.headers.get('etag') }
-    } catch {
-      // 이 앱이 쓴 파일이 아니다. 덮어쓰지 않는다
-      throw new SyncFailure('unknown')
+      return { kind: 'file', state: read.state, legacy: !read.hasGoods, devices, sha: body.sha, etag: response.headers.get('etag') }
+    } catch (failure) {
+      // 이 앱보다 새 버전이 쓴 파일이거나 이 앱이 쓴 파일이 아니다. 덮어쓰지 않는다
+      throw new SyncFailure(failure instanceof NewerFileError ? 'outdated' : 'unknown')
     }
   }
 
@@ -282,13 +284,17 @@ export function createSync(deps: SyncDeps) {
       let sha: string | null = null
       let nextEtag: string | null = null
       let devices: Devices = {}
+      /** 옛 형식 파일을 받았으면 바뀐 내용이 없어도 새 형식으로 다시 올린다. 그 뒤로는 옛 버전 기기가 이 파일을 덮어쓰지 못한다 */
+      let upgrade = false
       if (remote.kind === 'unchanged') {
         theirs = record.base
         sha = record.sha
         nextEtag = record.etag
         devices = record.devices ?? {}
       } else if (remote.kind === 'file') {
-        theirs = remote.state
+        // 옛 형식 파일에 용품이 없는 것은 지운 것이 아니라 모르는 것이다. 용품은 마지막으로 맞춘 그대로라고 읽는다
+        theirs = remote.legacy ? { ...remote.state, goods: (record.base ?? defaultState()).goods } : remote.state
+        upgrade = remote.legacy
         sha = remote.sha
         nextEtag = remote.etag
         devices = remote.devices
@@ -301,7 +307,7 @@ export function createSync(deps: SyncDeps) {
       const seenAt = devices[deps.deviceId]?.seenAt
       const register = seenAt === undefined || since(seenAt, now) > SEEN_REFRESH_MS
 
-      if (!theirs || !sameShared(merged, theirs) || register) {
+      if (!theirs || !sameShared(merged, theirs) || register || upgrade) {
         devices = touch(devices, deps.deviceId, now)
         const written = await writeRemote(record.token, merged, devices, sha)
         if (!alive()) return

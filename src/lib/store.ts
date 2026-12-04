@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from 'react'
 import { CATEGORY_IDS } from '../data/categories'
 import { DEFAULT_BIRTH, MONTH_COUNT, isValidYmd } from './date'
-import type { AppState, CategoryId, Contact, ContactKind, CustomTodo, ResidenceChoice } from './types'
+import type { AppState, CategoryId, Contact, ContactKind, CustomTodo, GoodsItem, ResidenceChoice } from './types'
 
 export const STORAGE_KEY = 'parenting-tycoon:v1'
 
 const CONTACT_KINDS: ContactKind[] = ['center', 'helper', 'massage', 'office', 'custom']
 const RESIDENCE_CHOICES: ResidenceChoice[] = ['undecided', 'bundang', 'seoul']
+/** 분류를 적지 않은 용품이 들어가는 분류 */
+export const ETC_GROUP = '기타'
 
 export function defaultContacts(): Contact[] {
   return [
@@ -27,6 +29,7 @@ export function defaultState(): AppState {
     edits: {},
     hidden: [],
     contacts: defaultContacts(),
+    goods: [],
     quickMemo: '',
     residence: { choice: 'undecided', seoulGu: '', memo: '', checks: {} },
     installDismissed: false,
@@ -55,6 +58,18 @@ function stringMap(value: unknown): Record<string, string> {
 function clampMonth(value: unknown): number {
   const n = typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : 0
   return Math.max(0, Math.min(MONTH_COUNT - 1, n))
+}
+
+/** 가격으로 받는 값: 0 이상의 원 단위 정수. 그 밖은 "아직 넣지 않음"(null) */
+export function cleanPrice(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null
+  const won = Math.round(value)
+  return Number.isSafeInteger(won) ? won : null
+}
+
+/** 용품 목록은 늘 만든 순서(같으면 id 순)로 둔다. 두 기기의 목록이 순서만 달라 다른 내용으로 읽히지 않게 한다 */
+function sortGoods(goods: GoodsItem[]): GoodsItem[] {
+  return goods.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
 }
 
 /** 저장된 값 · 불러온 백업을 지금 구조에 맞춘다. 모르는 값은 버리고 빠진 값은 기본값으로 채운다 */
@@ -114,6 +129,24 @@ export function normalize(raw: unknown): AppState {
     return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi)
   })
 
+  const goods: GoodsItem[] = []
+  if (Array.isArray(raw.goods)) {
+    const seen = new Set<string>()
+    for (const item of raw.goods) {
+      if (!isRecord(item) || typeof item.id !== 'string' || seen.has(item.id) || str(item.name).trim() === '') continue
+      seen.add(item.id)
+      goods.push({
+        id: item.id,
+        group: str(item.group).trim() || ETC_GROUP,
+        name: str(item.name),
+        note: str(item.note),
+        price: cleanPrice(item.price),
+        boughtAt: typeof item.boughtAt === 'string' && item.boughtAt !== '' ? item.boughtAt : null,
+        createdAt: str(item.createdAt, new Date().toISOString()),
+      })
+    }
+  }
+
   const residenceChecks: Record<string, boolean> = {}
   if (isRecord(residence.checks)) {
     for (const [key, v] of Object.entries(residence.checks)) if (v === true) residenceChecks[key] = true
@@ -131,6 +164,7 @@ export function normalize(raw: unknown): AppState {
     edits,
     hidden: Array.isArray(raw.hidden) ? raw.hidden.filter((v): v is string => typeof v === 'string') : [],
     contacts,
+    goods: sortGoods(goods),
     quickMemo: str(raw.quickMemo),
     residence: {
       choice: RESIDENCE_CHOICES.includes(residence.choice as ResidenceChoice)
@@ -274,6 +308,39 @@ export function removeContact(id: string): void {
 
 export function setQuickMemo(text: string): void {
   update((s) => ({ ...s, quickMemo: text }))
+}
+
+// ── 용품 ─────────────────────────────────────────────────────
+
+export type GoodsInput = Pick<GoodsItem, 'group' | 'name' | 'note' | 'price'>
+
+function editGoods(id: string, recipe: (item: GoodsItem) => GoodsItem): void {
+  update((s) => ({ ...s, goods: s.goods.map((item) => (item.id === id ? recipe(item) : item)) }))
+}
+
+export function addGoods(input: GoodsInput, bought = false): string {
+  const id = newId('g')
+  const now = new Date().toISOString()
+  update((s) => ({ ...s, goods: [...s.goods, { ...input, id, boughtAt: bought ? now : null, createdAt: now }] }))
+  return id
+}
+
+/** 수정 창에서 저장할 때. 구매 표시를 그대로 두면 처음 표시한 시각이 남는다 */
+export function updateGoods(id: string, input: GoodsInput, bought: boolean): void {
+  editGoods(id, (item) => ({ ...item, ...input, boughtAt: bought ? (item.boughtAt ?? new Date().toISOString()) : null }))
+}
+
+export function setGoodsPrice(id: string, price: number | null): void {
+  editGoods(id, (item) => ({ ...item, price }))
+}
+
+/** 구매 표시를 켜고 끈다 */
+export function toggleGoodsBought(id: string): void {
+  editGoods(id, (item) => ({ ...item, boughtAt: item.boughtAt ? null : new Date().toISOString() }))
+}
+
+export function removeGoods(id: string): void {
+  update((s) => ({ ...s, goods: s.goods.filter((item) => item.id !== id) }))
 }
 
 // ── 프로필 · 전입지 · 기타 ───────────────────────────────────

@@ -1,5 +1,5 @@
 import { Building2, Hand, HeartHandshake, Hospital, Phone, Plus, UserRound } from 'lucide-react'
-import { type ReactNode, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { CATEGORIES } from '../data/categories'
 import { type AgeInfo, MONTH_COUNT, currentMonthIndex, diffDays, monthStageLong, monthTabs } from '../lib/date'
 import { telHref } from '../lib/platform'
@@ -10,6 +10,7 @@ import { Dashboard } from './Dashboard'
 import { MonthTabs } from './MonthTabs'
 import { TodoCard } from './TodoCard'
 import { TodoEditor } from './TodoEditor'
+import { FilterChip } from './ui'
 
 interface Props {
   state: AppState
@@ -223,20 +224,5 @@ export function TodoView({ state, today, age, onEditContact, onOpenResidence, on
         />
       ) : null}
     </>
-  )
-}
-
-function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`h-9 flex-none rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors ${
-        active ? 'border-ink bg-ink text-ivory' : 'border-line bg-paper text-ink-2'
-      }`}
-    >
-      {children}
-    </button>
   )
 }

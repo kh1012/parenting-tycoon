@@ -25,3 +25,18 @@ export function SectionTitle({ children, aside }: { children: ReactNode; aside?:
     </div>
   )
 }
+
+export function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`h-9 flex-none rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors ${
+        active ? 'border-ink bg-ink text-ivory' : 'border-line bg-paper text-ink-2'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
